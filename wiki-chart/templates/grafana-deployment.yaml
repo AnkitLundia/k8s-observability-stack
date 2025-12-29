@@ -1,0 +1,96 @@
+{{- if .Values.grafana.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 6 }}
+      component: grafana
+  template:
+    metadata:
+      labels:
+        {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 8 }}
+        component: grafana
+    spec:
+      serviceAccountName: {{ include "fastapi-monitoring-stack.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+      containers:
+        - name: grafana
+          image: "{{ .Values.grafana.image.repository }}:{{ .Values.grafana.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: web
+              containerPort: {{ .Values.grafana.service.targetPort }}
+              protocol: TCP
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: {{ .Values.grafana.adminUser }}
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: {{ .Values.grafana.adminPassword }}
+            - name: GF_INSTALL_PLUGINS
+              value: ""
+            # Serve Grafana under /grafana so Ingress path /grafana works correctly
+            - name: GF_SERVER_ROOT_URL
+              value: "%(protocol)s://%(domain)s:%(http_port)s/grafana/"
+            - name: GF_SERVER_SERVE_FROM_SUB_PATH
+              value: "true"
+            - name: GF_PATHS_DASHBOARDS
+              value: /var/lib/grafana/dashboards
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /var/lib/grafana/dashboards/creation-dashboard.json
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: web
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.grafana.resources | nindent 12 }}
+          volumeMounts:
+            - name: grafana-data
+              mountPath: /var/lib/grafana
+            - name: grafana-datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: grafana-dashboards
+              mountPath: /var/lib/grafana/dashboards
+            - name: grafana-dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: grafana-data
+          {{- if .Values.persistence.grafana.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: grafana-datasources
+          configMap:
+            name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana-datasources
+        - name: grafana-dashboards
+          configMap:
+            name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana-dashboards
+        - name: grafana-dashboard-provider
+          configMap:
+            name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana-dashboard-provider
+{{- end }}

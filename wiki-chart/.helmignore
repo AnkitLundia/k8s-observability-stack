@@ -1,0 +1,19 @@
+# Patterns to ignore when building packages.
+# This supports shell glob patterns, relative path patterns,
+# and negation patterns (prefixed with '!') to suppress any excluded
+# files and folders from the packaged chart.
+#
+.git/
+.gitignore
+.DS_Store
+tests/
+*.swp
+*.swo
+*~
+.idea/
+*.iml
+.vscode/
+.env
+.envrc
+.helmignore
+README.md

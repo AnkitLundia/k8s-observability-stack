@@ -1,0 +1,76 @@
+{{- if .Values.prometheus.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-prometheus
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 6 }}
+      component: prometheus
+  template:
+    metadata:
+      labels:
+        {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 8 }}
+        component: prometheus
+    spec:
+      serviceAccountName: {{ include "fastapi-monitoring-stack.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: prometheus
+          image: "{{ .Values.prometheus.image.repository }}:{{ .Values.prometheus.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time={{ .Values.prometheus.retention.days }}d"
+            - "--storage.tsdb.retention.size={{ .Values.prometheus.retention.size }}"
+            - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+            - "--web.console.templates=/usr/share/prometheus/consoles"
+          ports:
+            - name: web
+              containerPort: {{ .Values.prometheus.service.targetPort }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: web
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.prometheus.resources | nindent 12 }}
+          volumeMounts:
+            - name: prometheus-config
+              mountPath: /etc/prometheus
+            - name: prometheus-data
+              mountPath: /prometheus
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: prometheus-config
+          configMap:
+            name: {{ include "fastapi-monitoring-stack.fullname" . }}-prometheus-config
+        - name: prometheus-data
+          {{- if .Values.persistence.prometheus.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "fastapi-monitoring-stack.fullname" . }}-prometheus
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}

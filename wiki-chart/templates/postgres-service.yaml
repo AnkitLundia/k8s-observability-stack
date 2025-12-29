@@ -1,0 +1,19 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-postgres
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: postgres
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.postgres.port }}
+      targetPort: postgres
+      protocol: TCP
+      name: postgres
+  selector:
+    {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 4 }}
+    component: postgres
+{{- end }}

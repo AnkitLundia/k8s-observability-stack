@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-fastapi
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: fastapi
+spec:
+  {{- if not .Values.fastapi.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 6 }}
+      component: fastapi
+  template:
+    metadata:
+      labels:
+        {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 8 }}
+        component: fastapi
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "fastapi-monitoring-stack.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: fastapi
+          image: "{{ if .Values.fastapi.image_name }}{{ .Values.fastapi.image_name }}{{ else }}{{ .Values.fastapi.image.repository }}:{{ .Values.fastapi.image.tag }}{{ end }}"
+          imagePullPolicy: {{ .Values.fastapi.image.pullPolicy }}
+          env:
+            - name: DATABASE_URL
+              value: postgresql+asyncpg://{{ .Values.postgres.user }}:{{ .Values.postgres.password }}@{{ include "fastapi-monitoring-stack.fullname" . }}-postgres:{{ .Values.postgres.port }}/{{ .Values.postgres.database }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.fastapi.service.targetPort }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.fastapi.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+{{- if .Values.fastapi.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-fastapi
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "fastapi-monitoring-stack.fullname" . }}-fastapi
+  minReplicas: {{ .Values.fastapi.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.fastapi.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.fastapi.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}

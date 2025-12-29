@@ -1,0 +1,19 @@
+{{- if .Values.grafana.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: grafana
+spec:
+  type: {{ .Values.grafana.service.type }}
+  ports:
+    - port: {{ .Values.grafana.service.port }}
+      targetPort: web
+      protocol: TCP
+      name: web
+  selector:
+    {{- include "fastapi-monitoring-stack.selectorLabels" . | nindent 4 }}
+    component: grafana
+{{- end }}

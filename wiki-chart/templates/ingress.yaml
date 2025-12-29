@@ -1,0 +1,89 @@
+{{- if .Values.ingress.enabled -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        {{- range .Values.ingress.hosts }}
+        - {{ .host | quote }}
+        {{- end }}
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          # FastAPI application endpoints
+          - path: /users
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          - path: /user
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          - path: /posts
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          # FastAPI API documentation
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          - path: /openapi.json
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          - path: /redoc
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-fastapi
+                port:
+                  number: {{ $.Values.fastapi.service.port }}
+          # Grafana UI (including specific dashboards under /grafana/...)
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fastapi-monitoring-stack.fullname" $ }}-grafana
+                port:
+                  number: {{ $.Values.grafana.service.port }}
+    {{- end }}
+{{- end }}

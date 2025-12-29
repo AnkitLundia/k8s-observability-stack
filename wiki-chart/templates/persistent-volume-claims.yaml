@@ -1,0 +1,54 @@
+{{- if and .Values.postgres.enabled .Values.persistence.postgres.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-postgres
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.persistence.postgres.size }}
+  storageClassName: {{ .Values.persistence.postgres.storageClass }}
+{{- end }}
+
+---
+
+{{- if and .Values.prometheus.enabled .Values.persistence.prometheus.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-prometheus
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: prometheus
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.persistence.prometheus.size }}
+  storageClassName: {{ .Values.persistence.prometheus.storageClass }}
+{{- end }}
+
+---
+
+{{- if and .Values.grafana.enabled .Values.persistence.grafana.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-grafana
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: grafana
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.persistence.grafana.size }}
+  storageClassName: {{ .Values.persistence.grafana.storageClass }}
+{{- end }}
