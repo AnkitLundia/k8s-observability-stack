@@ -1,0 +1,36 @@
+{{- if .Values.prometheus.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "fastapi-monitoring-stack.fullname" . }}-prometheus-config
+  labels:
+    {{- include "fastapi-monitoring-stack.labels" . | nindent 4 }}
+    component: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: {{ .Values.prometheus.scrapeInterval }}
+      evaluation_interval: {{ .Values.prometheus.evaluationInterval }}
+      external_labels:
+        cluster: 'local-k8s'
+        environment: 'development'
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: []
+
+    rule_files: []
+
+    scrape_configs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+      # Scrape the FastAPI service directly for custom metrics
+      - job_name: 'fastapi'
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - '{{ include "fastapi-monitoring-stack.fullname" . }}-fastapi:{{ .Values.fastapi.service.port }}'
+{{- end }}
